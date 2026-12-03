@@ -15,8 +15,49 @@ a{color:#0D1B2A}a:hover{color:#46535F}
 a:focus-visible{outline:2px solid #2F6FED;outline-offset:3px}
 @media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}}
 </style>
+<style>
+/* Cookie consent bar and "Cookie settings" row. build_site.py inlines this
+   file into <head>. Colours and type follow design/Main.dc.html. */
+.consent-bar[hidden],.consent-settings[hidden]{display:none}
+.consent-bar,.consent-settings{font-family:'Archivo','Helvetica Neue',Arial,sans-serif}
+.consent-bar{position:fixed;left:0;right:0;bottom:0;z-index:100;box-sizing:border-box;max-height:100vh;overflow-y:auto;background:#F5F6F8;color:#0D1B2A;border-top:2px solid #0D1B2A;font-size:16px;line-height:1.5}
+.consent-inner{box-sizing:border-box;max-width:1240px;margin:0 auto;padding:16px clamp(20px,5vw,56px);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 32px}
+.consent-copy{flex:1 1 440px;min-width:0}
+.consent-label{margin:0 0 4px;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:13px;line-height:1.5;letter-spacing:0.06em;text-transform:uppercase;color:#46535F}
+.consent-text{margin:0;max-width:46em}
+.consent-details{max-width:46em;font-size:15px;color:#46535F}
+.consent-details summary{display:inline-block;padding:6px 0;color:#0D1B2A;font-weight:500;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.consent-details p{margin:2px 0 4px}
+.consent-actions{display:flex;flex-wrap:wrap;gap:8px 12px}
+.consent-btn{box-sizing:border-box;min-width:112px;min-height:44px;padding:0 20px;border:1px solid #0D1B2A;border-radius:0;font:inherit;font-weight:600;cursor:pointer}
+.consent-btn--accept{background:#0D1B2A;color:#FFFFFF}
+.consent-btn--accept:hover{background:#46535F;border-color:#46535F}
+.consent-btn--decline{background:transparent;color:#0D1B2A}
+.consent-btn--decline:hover{background:#E3E6EA}
+.consent-settings{background:#0D1B2A;border-top:1px solid #2D3C4D;font-size:14px;line-height:1.5}
+.consent-settings-inner{box-sizing:border-box;max-width:1240px;margin:0 auto;padding:0 clamp(20px,5vw,56px)}
+.consent-link{min-height:44px;padding:0;border:0;background:none;color:#F5F6F8;font:inherit;cursor:pointer}
+.consent-link:hover{text-decoration:underline;text-underline-offset:4px}
+.consent-bar :focus-visible,.consent-settings :focus-visible{outline:2px solid #2F6FED;outline-offset:3px}
+</style>
 </head>
 <body>
+<div class="consent-bar" id="consent-bar" role="region" aria-label="Cookie consent" hidden>
+<div class="consent-inner">
+<div class="consent-copy">
+<p class="consent-label">Cookies</p>
+<p class="consent-text">I use Google Analytics to see how many people visit this site and which parts they read. Its cookies are set only if you accept.</p>
+<details class="consent-details">
+<summary>What is collected</summary>
+<p>If you accept, Google Analytics sets cookies and records which parts of this page you view, which links you click, roughly where you are (city level), your device and browser, and how you got here. No advertising features are used. Visit-level data is kept for 14 months. If you decline, Google Analytics is not loaded. You can change your choice at any time with "Cookie settings" at the bottom of the page.</p>
+</details>
+</div>
+<div class="consent-actions">
+<button type="button" class="consent-btn consent-btn--decline" id="consent-decline">Decline</button>
+<button type="button" class="consent-btn consent-btn--accept" id="consent-accept">Accept</button>
+</div>
+</div>
+</div>
 <div style="background: #F5F6F8; color: #0D1B2A; font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; font-size: 17px; line-height: 1.55">
 
 <header style="border-bottom: 1px solid #C9CFD6">
@@ -333,5 +374,136 @@ a:focus-visible{outline:2px solid #2F6FED;outline-offset:3px}
 </footer>
 
 </div>
+<div class="consent-settings" id="consent-settings" hidden>
+<div class="consent-settings-inner">
+<button type="button" class="consent-link" id="consent-open">Cookie settings</button>
+</div>
+</div>
+<script>
+/* Cookie consent and Google Analytics. build_site.py inlines this file at the
+   end of <body> and fills in the Google tag ID (TAG_ID below).
+
+   Nothing is requested from Google Analytics until the visitor accepts
+   (Consent Mode, basic setup). The choice is kept in localStorage for 12
+   months; "Cookie settings" at the bottom of the page reopens the bar. */
+(function () {
+  'use strict';
+
+  var TAG_ID = 'G-XM0L3E2JTW';
+  var STORAGE_KEY = 'analytics-consent';
+  var MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+
+  var bar = document.getElementById('consent-bar');
+  var settings = document.getElementById('consent-settings');
+  var acceptButton = document.getElementById('consent-accept');
+  var declineButton = document.getElementById('consent-decline');
+  var openButton = document.getElementById('consent-open');
+  var tagLoaded = false;
+  var openedFromSettings = false;
+
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { window.dataLayer.push(arguments); }
+
+  // Returns 'granted', 'denied', or null when there is no valid stored choice.
+  function storedChoice() {
+    try {
+      var parts = (window.localStorage.getItem(STORAGE_KEY) || '').split('|');
+      var age = Date.now() - Number(parts[1]);
+      if ((parts[0] === 'granted' || parts[0] === 'denied') && age >= 0 && age < MAX_AGE_MS) {
+        return parts[0];
+      }
+    } catch (error) { /* Storage is blocked: ask again on every visit. */ }
+    return null;
+  }
+
+  function storeChoice(value) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, value + '|' + Date.now());
+    } catch (error) { /* Storage is blocked: the choice lasts for this page view. */ }
+  }
+
+  function loadTag() {
+    window['ga-disable-' + TAG_ID] = false;
+    gtag('consent', 'update', { analytics_storage: 'granted' });
+    if (tagLoaded) { return; }
+    tagLoaded = true;
+    gtag('js', new Date());
+    var script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://www.googletagmanager.com/gtm.js?id=' + TAG_ID;
+    document.head.appendChild(script);
+  }
+
+  function deleteAnalyticsCookies() {
+    var labels = window.location.hostname.split('.');
+    var scopes = [''];
+    for (var i = 0; i < labels.length - 1; i += 1) {
+      scopes.push('; domain=.' + labels.slice(i).join('.'));
+    }
+    document.cookie.split(';').forEach(function (pair) {
+      var name = pair.split('=')[0].trim();
+      if (name === '_ga' || name.indexOf('_ga_') === 0) {
+        scopes.forEach(function (scope) {
+          document.cookie = name + '=; Max-Age=0; path=/' + scope;
+        });
+      }
+    });
+  }
+
+  function stopTag() {
+    window['ga-disable-' + TAG_ID] = true;
+    if (tagLoaded) { gtag('consent', 'update', { analytics_storage: 'denied' }); }
+    deleteAnalyticsCookies();
+  }
+
+  function showBar(fromSettings) {
+    openedFromSettings = fromSettings;
+    bar.hidden = false;
+    if (fromSettings) { declineButton.focus(); }
+  }
+
+  function choose(value) {
+    choice = value;
+    storeChoice(value);
+    bar.hidden = true;
+    if (value === 'granted') { loadTag(); } else { stopTag(); }
+    if (openedFromSettings) { openButton.focus(); }
+  }
+
+  // Consent Mode v2 defaults: everything is denied until the visitor accepts.
+  // The advertising signals stay denied; this site uses Analytics only.
+  gtag('consent', 'default', {
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    analytics_storage: 'denied'
+  });
+
+  var choice = storedChoice();
+  settings.hidden = false;
+  if (choice === 'granted') {
+    loadTag();
+  } else if (choice === null) {
+    showBar(false);
+  }
+
+  acceptButton.addEventListener('click', function () { choose('granted'); });
+  declineButton.addEventListener('click', function () { choose('denied'); });
+  openButton.addEventListener('click', function () { showBar(true); });
+
+  // The contact links are the conversions on this page. GA4 does not track
+  // mailto: and tel: clicks by itself, so report them as contact_click.
+  document.addEventListener('click', function (event) {
+    if (choice !== 'granted' || !event.target.closest) { return; }
+    var link = event.target.closest('a[href^="mailto:"], a[href^="tel:"]');
+    if (!link) { return; }
+    var method = link.protocol === 'tel:' ? 'phone' : 'email';
+    var text = (link.textContent || '').replace(/\s+/g, ' ').trim();
+    // Report the button label, never the address or the number itself.
+    if (/@|\d{3}/.test(text)) { text = method === 'phone' ? 'phone number' : 'email address'; }
+    gtag('event', 'contact_click', { method: method, link_text: text.slice(0, 100) });
+  });
+})();
+</script>
 </body>
 </html>
