@@ -1,0 +1,23 @@
+/* Cookie consent bar and "Cookie settings" row. build_site.py inlines this
+   file into <head>. Colours and type follow design/Main.dc.html. */
+.consent-bar[hidden],.consent-settings[hidden]{display:none}
+.consent-bar,.consent-settings{font-family:'Archivo','Helvetica Neue',Arial,sans-serif}
+.consent-bar{position:fixed;left:0;right:0;bottom:0;z-index:100;box-sizing:border-box;max-height:100vh;overflow-y:auto;background:#F5F6F8;color:#0D1B2A;border-top:2px solid #0D1B2A;font-size:16px;line-height:1.5}
+.consent-inner{box-sizing:border-box;max-width:1240px;margin:0 auto;padding:16px clamp(20px,5vw,56px);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 32px}
+.consent-copy{flex:1 1 440px;min-width:0}
+.consent-label{margin:0 0 4px;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:13px;line-height:1.5;letter-spacing:0.06em;text-transform:uppercase;color:#46535F}
+.consent-text{margin:0;max-width:46em}
+.consent-details{max-width:46em;font-size:15px;color:#46535F}
+.consent-details summary{display:inline-block;padding:6px 0;color:#0D1B2A;font-weight:500;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.consent-details p{margin:2px 0 4px}
+.consent-actions{display:flex;flex-wrap:wrap;gap:8px 12px}
+.consent-btn{box-sizing:border-box;min-width:112px;min-height:44px;padding:0 20px;border:1px solid #0D1B2A;border-radius:0;font:inherit;font-weight:600;cursor:pointer}
+.consent-btn--accept{background:#0D1B2A;color:#FFFFFF}
+.consent-btn--accept:hover{background:#46535F;border-color:#46535F}
+.consent-btn--decline{background:transparent;color:#0D1B2A}
+.consent-btn--decline:hover{background:#E3E6EA}
+.consent-settings{background:#0D1B2A;border-top:1px solid #2D3C4D;font-size:14px;line-height:1.5}
+.consent-settings-inner{box-sizing:border-box;max-width:1240px;margin:0 auto;padding:0 clamp(20px,5vw,56px)}
+.consent-link{min-height:44px;padding:0;border:0;background:none;color:#F5F6F8;font:inherit;cursor:pointer}
+.consent-link:hover{text-decoration:underline;text-underline-offset:4px}
+.consent-bar :focus-visible,.consent-settings :focus-visible{outline:2px solid #2F6FED;outline-offset:3px}

@@ -6,7 +6,9 @@ Usage:
     build_site.py --check SRC OUT    write nothing; exit 1 if OUT is stale
 
 SRC is the design source from Claude Design (Main.dc.html). OUT is one
-static HTML file with no editor runtime and no JavaScript.
+static HTML file with no editor runtime. The design itself carries no
+JavaScript; the only script in OUT is the consent and analytics snippet
+from tools/analytics/ (step 6).
 
 The build:
     1. moves the <helmet> content (font link, base styles) into <head>
@@ -15,6 +17,10 @@ The build:
        default, or --accent
     4. adds the viewport tag, the page title and the meta description
     5. drops the editor runtime (support.js and the text/x-dc script)
+    6. adds the cookie consent bar, the "Cookie settings" row and the
+       Google Analytics loader from tools/analytics/. Google Analytics is
+       requested only after the visitor accepts. Pass --ga-tag-id "" to
+       build the page without any of this and without JavaScript.
 
 It stops with "error: ..." and a non-zero exit code instead of guessing
 when the design uses something a static page cannot carry over: an unknown
@@ -51,9 +57,34 @@ UNSUPPORTED = {
 
 LEFTOVERS = ("{{", "x-dc", "<helmet", "support.js", "data-dc-", "DCLogic")
 
+# Google Analytics 4. GA_TAG_ID is the Google tag ID (measurement ID) of the
+# bagrowski.com web stream: Analytics > Admin > Data streams. The snippet in
+# tools/analytics/ requests it only after the visitor accepts cookies.
+GA_TAG_ID = "G-XM0L3E2JTW"
+ANALYTICS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "analytics")
+ANALYTICS_FILES = ("consent.css", "consent-bar.html", "consent-settings.html", "consent.js")
+TAG_ID_HOLE = "__GA_TAG_ID__"
+
 
 class BuildError(Exception):
     """The design cannot be turned into a static page as it is."""
+
+
+def analytics_parts(tag_id):
+    """Return the consent styles, bar markup, settings row and script."""
+    if not re.fullmatch(r"(G|GTM)-[A-Z0-9]{4,}", tag_id):
+        raise BuildError(f"the Google tag ID must look like G-XXXXXXXXXX, got {tag_id!r}")
+    parts = []
+    for name in ANALYTICS_FILES:
+        with open(os.path.join(ANALYTICS_DIR, name), encoding="utf-8") as handle:
+            parts.append(handle.read().strip())
+    css, bar, settings, script = parts
+    if TAG_ID_HOLE not in script:
+        raise BuildError(f"{TAG_ID_HOLE} not found in tools/analytics/consent.js")
+    script = script.replace(TAG_ID_HOLE, tag_id)
+    if "</style" in css.lower() or "</script" in script.lower():
+        raise BuildError("tools/analytics/ must not contain a closing style or script tag")
+    return css, bar, settings, script
 
 
 def default_accent(src):
@@ -68,7 +99,7 @@ def default_accent(src):
         raise BuildError("data-props has no accent default; pass --accent")
 
 
-def build(src, src_name, accent=None):
+def build(src, src_name, accent=None, tag_id=GA_TAG_ID):
     """Return the static page for the design source text."""
     block = re.search(r"<x-dc>\s*<helmet>(.*?)</helmet>(.*?)</x-dc>", src, re.S)
     if not block:
@@ -105,6 +136,15 @@ def build(src, src_name, accent=None):
     # Escape the ampersands between URL parameters so the page validates.
     helmet = re.sub(r"&(?!amp;)(?=[A-Za-z0-9_.-]+=)", "&amp;", helmet)
 
+    # Consent bar and analytics. The bar comes first in <body> so keyboard and
+    # screen-reader users reach it before the page; CSS pins it to the bottom.
+    head_extra = body_top = body_bottom = ""
+    if tag_id:
+        css, bar, settings, script = analytics_parts(tag_id)
+        head_extra = f"\n<style>\n{css}\n</style>"
+        body_top = f"{bar}\n"
+        body_bottom = f"\n{settings}\n<script>\n{script}\n</script>"
+
     page = f"""<!doctype html>
 <!-- Generated from {src_name} by build_site.py. Do not edit by hand. -->
 <html lang="{lang}">
@@ -113,10 +153,10 @@ def build(src, src_name, accent=None):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(TITLE)}</title>
 <meta name="description" content="{html.escape(DESCRIPTION, quote=True)}">
-{preconnect}{helmet}
+{preconnect}{helmet}{head_extra}
 </head>
 <body>
-{body}
+{body_top}{body}{body_bottom}
 </body>
 </html>
 """
@@ -134,12 +174,18 @@ def main():
     parser.add_argument("out", metavar="OUT", help="page to write or check, for example docs/index.html")
     parser.add_argument("--accent", metavar="#RRGGBB", help="accent colour (default: the design's own default)")
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 if OUT is not what SRC produces")
+    parser.add_argument(
+        "--ga-tag-id",
+        metavar="ID",
+        default=GA_TAG_ID,
+        help=f'Google tag ID for Analytics (default: {GA_TAG_ID}); pass "" to build without analytics',
+    )
     args = parser.parse_args()
 
     try:
         with open(args.src, encoding="utf-8") as handle:
             src = handle.read()
-        page, accent = build(src, os.path.basename(args.src), args.accent)
+        page, accent = build(src, os.path.basename(args.src), args.accent, args.ga_tag_id)
     except (OSError, BuildError) as exc:
         sys.exit(f"error: {exc}")
 
@@ -157,7 +203,8 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(page)
-    print(f"wrote {args.out} ({len(page.encode('utf-8'))} bytes, accent {accent})")
+    analytics = args.ga_tag_id or "off"
+    print(f"wrote {args.out} ({len(page.encode('utf-8'))} bytes, accent {accent}, analytics {analytics})")
 
 
 if __name__ == "__main__":
